@@ -310,13 +310,13 @@
                 }
                 else
                 {
-                    _notificationMessage.ShowError($"Link-Vorschau konnte nicht geladen werden: {linkPreview.Message}");
+                    _notificationMessage.ShowErrorText($"Link-Vorschau konnte nicht geladen werden: {linkPreview.Message}");
                 }
             }
         }
         catch (Exception ex)
         {
-            _notificationMessage.ShowError($"Fehler: {ex.Message}");
+            _notificationMessage.ShowErrorText($"Fehler: {ex.Message}");
             return;
         }
 

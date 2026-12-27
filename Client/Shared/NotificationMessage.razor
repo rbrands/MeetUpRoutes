@@ -32,6 +32,10 @@
     {
         ShowMessage(message, "alert alert-danger");
     }
+    public void ShowErrorText(string message)
+    {
+        ShowError(System.Net.WebUtility.HtmlEncode(message));
+    }
 
     public void Hide()
     {

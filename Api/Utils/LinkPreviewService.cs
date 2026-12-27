@@ -18,6 +18,7 @@ namespace BlazorApp.Api.Utils
     {
         private const int MaxBytes = 1024 * 1024;
         private const int MaxRedirects = 5;
+        private static readonly TimeSpan ConnectionAttemptTimeout = TimeSpan.FromSeconds(2);
         private readonly HttpClient _client;
 
         static LinkPreviewService() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -26,17 +27,20 @@ namespace BlazorApp.Api.Utils
 
         public static HttpClient CreateHttpClient()
         {
-            var handler = new SocketsHttpHandler
-            {
-                AllowAutoRedirect = false,
-                UseProxy = false,
-                AutomaticDecompression = DecompressionMethods.All,
-                ConnectCallback = ConnectPublicAddressAsync
-            };
-            var client = new HttpClient(handler);
+            var client = new HttpClient(CreateHttpHandler());
             client.DefaultRequestHeaders.UserAgent.ParseAdd("MeetUpRoutes-LinkPreview/1.0");
             return client;
         }
+
+        internal static SocketsHttpHandler CreateHttpHandler() =>
+            new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseProxy = false,
+                UseCookies = false,
+                AutomaticDecompression = DecompressionMethods.All,
+                ConnectCallback = ConnectPublicAddressAsync
+            };
 
         public async Task<LinkPreview> GetLinkDataAsync(Uri url, CancellationToken cancellationToken = default)
         {
@@ -150,6 +154,7 @@ namespace BlazorApp.Api.Utils
                 return bytes[0] != 0 && bytes[0] != 10 && bytes[0] != 127 && bytes[0] < 224
                     && !(bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
                     && !(bytes[0] == 169 && bytes[1] == 254)
+                    && !(bytes[0] == 168 && bytes[1] == 63 && bytes[2] == 129 && bytes[3] == 16)
                     && !(bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
                     && !(bytes[0] == 192 && bytes[1] == 168)
                     && !(bytes[0] == 192 && bytes[1] == 0 && (bytes[2] == 0 || bytes[2] == 2))
@@ -168,30 +173,53 @@ namespace BlazorApp.Api.Utils
         private static async ValueTask<Stream> ConnectPublicAddressAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
         {
             var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken);
+            return await ConnectPublicAddressesAsync(addresses, context.DnsEndPoint.Port,
+                ConnectionAttemptTimeout, ConnectSocketAsync, cancellationToken);
+        }
+
+        internal static async ValueTask<Stream> ConnectPublicAddressesAsync(
+            IPAddress[] addresses, int port, TimeSpan attemptTimeout,
+            Func<IPAddress, int, CancellationToken, ValueTask<Stream>> connect, CancellationToken cancellationToken)
+        {
             if (addresses.Length == 0 || addresses.Any(address => !IsPublicAddress(address)))
                 throw new HttpRequestException("The link must resolve only to public addresses.");
 
-            SocketException lastError = null;
+            Exception lastError = null;
             foreach (var address in addresses)
             {
-                var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                cancellationToken.ThrowIfCancellationRequested();
+                using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                attempt.CancelAfter(attemptTimeout);
                 try
                 {
-                    await socket.ConnectAsync(address, context.DnsEndPoint.Port, cancellationToken);
-                    return new NetworkStream(socket, ownsSocket: true);
+                    return await connect(address, port, attempt.Token);
                 }
                 catch (SocketException ex)
                 {
                     lastError = ex;
-                    socket.Dispose();
                 }
-                catch
+                catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
                 {
-                    socket.Dispose();
-                    throw;
+                    lastError = new TimeoutException("Connection attempt timed out.", ex);
                 }
             }
+            cancellationToken.ThrowIfCancellationRequested();
             throw new HttpRequestException("Unable to connect to the link.", lastError);
+        }
+
+        private static async ValueTask<Stream> ConnectSocketAsync(IPAddress address, int port, CancellationToken cancellationToken)
+        {
+            var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            try
+            {
+                await socket.ConnectAsync(address, port, cancellationToken);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
         }
     }
 }
