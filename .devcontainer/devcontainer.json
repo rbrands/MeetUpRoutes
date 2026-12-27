@@ -5,9 +5,7 @@
 	"build": {
 		"dockerfile": "Dockerfile",
 		"args": { 
-			// Update 'VARIANT' to pick a .NET Core version: 3.1, 6.0
-			// Append -bullseye or -focal to pin to an OS version.
-			"VARIANT": "6.0-bullseye",
+			"VARIANT": "10.0",
 			// Options
 			"NODE_VERSION": "lts/*"
 		}
@@ -53,7 +51,6 @@
 	//      "mounts": [ "source=${env:HOME}${env:USERPROFILE}/.aspnet/https,target=/home/vscode/.aspnet/https,type=bind" ],
 
 	// Use 'postCreateCommand' to run commands after the container is created.
-	// "postCreateCommand": "dotnet dev-certs https --trust && npm install -g @azure/static-web-apps-cli && dotnet nuget add source https://nuget.pkg.github.com/rbrands/index.json -n github -u rbrands -p ${env:NUGETPASSWORD} --store-password-in-clear-text", 
 	"postCreateCommand": "bash ./.devcontainer/postCreateCommand.sh", 
 
 	// Comment out to connect as root instead. More info: https://aka.ms/vscode-remote/containers/non-root.

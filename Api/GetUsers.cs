@@ -2,13 +2,11 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Azure.WebJobs;
-using Microsoft.Azure.WebJobs.Extensions.Http;
+using Microsoft.Azure.Functions.Worker;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
 using BlazorApp.Shared;
-using System.Web.Http;
 using BlazorApp.Api.Repositories;
 using BlazorApp.Api.Utils;
 using System.Collections.Generic;
@@ -39,7 +37,7 @@ namespace BlazorApp.Api
             _tenantRepository = tenantRepository;
         }
 
-        [FunctionName(nameof(GetUsers))]
+        [Function(nameof(GetUsers))]
         public async Task<IActionResult> Run(
             [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "GetUsers")] HttpRequest req)
         {

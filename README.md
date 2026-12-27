@@ -11,9 +11,10 @@ Create a repository from the [GitHub template](https://docs.github.com/en/enterp
 
 Once you clone the project, open the solution in [Visual Studio Code](https://code.visualstudio.com/) and follow these steps:
 
-- In the **API** folder, copy `local.settings.example.json` to `local.settings.json`
+- Install the .NET 10 SDK and Azure Functions Core Tools v4.
+- In the **API** folder, copy `local.settings.example.json` to `local.settings.json` and configure the Cosmos DB settings.
+- Start Azurite for the example's `AzureWebJobsStorage`, or configure an Azure Storage connection.
 - Press **F5** to launch both the client application and the Functions API app
-- Update client to .NET 5 as described in https://docs.microsoft.com/en-us/aspnet/core/migration/31-to-50
 
 _Note: If you're using the Azure Functions CLI tools, refer to [the documentation](https://docs.microsoft.com/azure/azure-functions/functions-run-local?tabs=windows%2Ccsharp%2Cbash) on how to enable CORS._
 
@@ -26,6 +27,7 @@ _Note: If you're using the Azure Functions CLI tools, refer to [the documentatio
 ## Deploy to Azure Static Web Apps
 
 This application can be deployed to [Azure Static Web Apps](https://docs.microsoft.com/azure/static-web-apps), to learn how, check out [our quickstart guide](https://aka.ms/blazor-swa/quickstart).
+The managed API uses the .NET 10 isolated worker runtime. The workflow publishes both projects before deployment. When running the API outside Static Web Apps, set `FUNCTIONS_WORKER_RUNTIME` to `dotnet-isolated`.
 
 ## Authentication and authorization
 

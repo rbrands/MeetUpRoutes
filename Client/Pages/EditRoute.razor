@@ -308,6 +308,10 @@
                         _routeToEdit.Core.RouteLinkTitle = linkPreview.Title;
                     }
                 }
+                else
+                {
+                    _notificationMessage.ShowError($"Link-Vorschau konnte nicht geladen werden: {linkPreview.Message}");
+                }
             }
         }
         catch (Exception ex)
