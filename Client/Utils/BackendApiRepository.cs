@@ -162,10 +162,10 @@ namespace BlazorApp.Client.Utils
             return await response.Content.ReadFromJsonAsync<UserContactInfo>();
         }
 
-        public async Task<IQueryable<UserContactInfo>> GetUsers()
+        public async Task<IQueryable<MemberSummary>> GetMemberSummaries()
         {
             this.PrepareHttpClient();
-            return (await _http.GetFromJsonAsync<IEnumerable<UserContactInfo>>($"/api/GetUsers")).AsQueryable();
+            return (await _http.GetFromJsonAsync<IEnumerable<MemberSummary>>("/api/GetUsers?includeRouteCounts=true")).AsQueryable();
         }
         public async Task<IEnumerable<TagSet>> GetTagSets()
         {
