@@ -21,26 +21,28 @@
             <div class="grid" tabindex="-1">
                 <QuickGrid Items="@_members" Virtualize="true" Class="table table-sm table-striped table-bordered">
                     <TemplateColumn Title="Aktion" Class="action" Context="member">
-                        <button class="btn btn-sm btn-outline-secondary" title="Ändern" @onclick="@(() => EditMember(member.Id))"><i class="oi oi-pencil"></i></button>
-                        <button class="btn btn-sm btn-outline-secondary" title="Löschen" @onclick="@(() => DeleteItem(member))"><i class="oi oi-trash"></i></button>
+                        <button class="btn btn-sm btn-outline-secondary" title="Ändern" @onclick="@(() => EditMember(member.ContactInfo.Id))"><i class="oi oi-pencil"></i></button>
+                        <button class="btn btn-sm btn-outline-secondary" title="Löschen" @onclick="@(() => DeleteItem(member.ContactInfo))"><i class="oi oi-trash"></i></button>
                     </TemplateColumn>
-                    <PropertyColumn Title="Name" Property="@(m => m.UserName)" Sortable="true" Class="name">
+                    <PropertyColumn Title="Name" Property="@(m => m.ContactInfo.UserName)" Sortable="true" Class="name">
                     </PropertyColumn>
-                    <PropertyColumn Title="Namenskürzel" Property="@(m => m.UserNickName)" Sortable="true" Class="nickname">
+                    <PropertyColumn Title="Touren" Property="@(m => m.RouteCount)" Sortable="true">
                     </PropertyColumn>
-                    <PropertyColumn Title="Mail" Property="@(m => m.UserMail)" Sortable="true" Class="mail">
+                    <PropertyColumn Title="Namenskürzel" Property="@(m => m.ContactInfo.UserNickName)" Sortable="true" Class="nickname">
                     </PropertyColumn>
-                    <PropertyColumn Title="Schlüsselwort" Property="@(m => m.RegistrationCode)" Sortable="false">
+                    <PropertyColumn Title="Mail" Property="@(m => m.ContactInfo.UserMail)" Sortable="true" Class="mail">
                     </PropertyColumn>
-                    <PropertyColumn Title="Änderungsdatum" Property="@(m => m.LastModified.ToLocalTime())" Sortable="true">
+                    <PropertyColumn Title="Schlüsselwort" Property="@(m => m.ContactInfo.RegistrationCode)" Sortable="false">
                     </PropertyColumn>
-                    <PropertyColumn Title="Bestätigt?" Property="@(m => m.IsConfirmed)" Sortable="true">
+                    <PropertyColumn Title="Änderungsdatum" Property="@(m => m.ContactInfo.LastModified.ToLocalTime())" Sortable="true">
                     </PropertyColumn>
-                    <PropertyColumn Title="Autor?" Property="@(m => m.IsAuthor)" Sortable="true">
+                    <PropertyColumn Title="Bestätigt?" Property="@(m => m.ContactInfo.IsConfirmed)" Sortable="true">
                     </PropertyColumn>
-                    <PropertyColumn Title="Reviewer?" Property="@(m => m.IsReviewer)" Sortable="true">
+                    <PropertyColumn Title="Autor?" Property="@(m => m.ContactInfo.IsAuthor)" Sortable="true">
                     </PropertyColumn>
-                    <PropertyColumn Title="Identifier" Property="@(m => m.UserKey)" Sortable="false" Class="identifier">
+                    <PropertyColumn Title="Reviewer?" Property="@(m => m.ContactInfo.IsReviewer)" Sortable="true">
+                    </PropertyColumn>
+                    <PropertyColumn Title="Identifier" Property="@(m => m.ContactInfo.UserKey)" Sortable="false" Class="identifier">
                     </PropertyColumn>
                 </QuickGrid>
             </div>
@@ -63,7 +65,7 @@
 
 
     private NotificationMessage _notificationMessage;
-    private IQueryable<UserContactInfo> _members = null;
+    private IQueryable<MemberSummary> _members = null;
 
 
     protected override async Task OnInitializedAsync()
@@ -80,7 +82,7 @@
             var user = (await authenticationStateTask).User;
             if (user.IsInRole(AppStateStore.Tenant.AdminRole) || user.IsInRole(Constants.RoleAdmin))
             {
-                _members = await Api.GetUsers();
+                _members = await Api.GetMemberSummaries();
             }
         }
         catch (Exception ex)
@@ -102,7 +104,7 @@
             return;
         }
         await Api.DeleteUser(user);
-        _members = await Api.GetUsers();
+        _members = await Api.GetMemberSummaries();
     }
 
 
