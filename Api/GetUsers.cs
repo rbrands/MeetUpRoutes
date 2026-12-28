@@ -20,6 +20,7 @@ namespace BlazorApp.Api
         private readonly ILogger _logger;
         private readonly IConfiguration _config;
         private CosmosDBRepository<UserContactInfo> _cosmosRepository;
+        private readonly CosmosDBRepository<Route> _routeRepository;
         private TenantSettingsRepository _tenantRepository;
         private ServerSettingsRepository _serverSettingsRepository;
 
@@ -27,13 +28,15 @@ namespace BlazorApp.Api
                         IConfiguration config,
                         ServerSettingsRepository serverSettingsRepository,
                         TenantSettingsRepository tenantRepository,
-                        CosmosDBRepository<UserContactInfo> cosmosRepository
+                        CosmosDBRepository<UserContactInfo> cosmosRepository,
+                        CosmosDBRepository<Route> routeRepository
         )
         {
             _logger = logger;
             _config = config;
             _serverSettingsRepository = serverSettingsRepository;
             _cosmosRepository = cosmosRepository;
+            _routeRepository = routeRepository;
             _tenantRepository = tenantRepository;
         }
 
@@ -46,14 +49,34 @@ namespace BlazorApp.Api
                 CallingContext callingContext = await CallingContext.CreateCallingContext(req, _tenantRepository, _serverSettingsRepository, _cosmosRepository);
                 callingContext.AssertTenantAdminAccess();
 
-                IEnumerable<UserContactInfo> userInfos = await _cosmosRepository.GetItems(u => u.Tenant.CompareTo(callingContext.TenantSettings.TrackKey) == 0);
+                string tenant = callingContext.TenantSettings.TrackKey;
+                var userInfos = await _cosmosRepository.GetItems(u => u.Tenant == tenant);
+                if (!bool.TryParse(req.Query["includeRouteCounts"], out bool includeRouteCounts) || !includeRouteCounts)
+                {
+                    return new OkObjectResult(userInfos);
+                }
 
-                return new OkObjectResult(userInfos);
+                var authorIds = await _routeRepository.QueryItems(routes => RouteAuthorIds(routes, tenant));
+                return new OkObjectResult(WithRouteCounts(userInfos, authorIds));
             }
             catch (Exception ex)
             {
                 return new BadRequestErrorMessageResult(ex.Message);
             }
+        }
+
+        internal static IQueryable<string> RouteAuthorIds(IQueryable<Route> routes, string tenant)
+        {
+            return routes.Where(route => route.Tenant == tenant).Select(route => route.AuthorId);
+        }
+
+        internal static IEnumerable<MemberSummary> WithRouteCounts(
+            IEnumerable<UserContactInfo> users, IEnumerable<string> authorIds)
+        {
+            var counts = authorIds.Where(id => !string.IsNullOrEmpty(id))
+                                  .CountBy(id => id)
+                                  .ToDictionary();
+            return users.Select(user => new MemberSummary(user, counts.GetValueOrDefault(user.Id)));
         }
     }
 }
