@@ -91,16 +91,21 @@ namespace BlazorApp.Api.Repositories
             string id = typeof(T).Name + "-" + key;
             return await GetItem(id);
         }
-        public async Task<IEnumerable<T>> GetItems(Expression<Func<T, bool>> predicate, int maxItemCount = -1)
+        public Task<IEnumerable<T>> GetItems(Expression<Func<T, bool>> predicate, int maxItemCount = -1)
+        {
+            return QueryItems(items => items.Where(predicate), maxItemCount);
+        }
+
+        internal async Task<IEnumerable<TResult>> QueryItems<TResult>(
+            Func<IQueryable<T>, IQueryable<TResult>> query, int maxItemCount = -1)
         {
             Container container = _cosmosClient.GetDatabase(_cosmosDbDatabase).GetContainer(_cosmosDbContainer);
             PartitionKey partitionKey = new PartitionKey(typeof(T).Name);
 
-            FeedIterator<T> itemIterator = container.GetItemLinqQueryable<T>(true, null, new QueryRequestOptions { MaxItemCount = maxItemCount, PartitionKey = partitionKey })
-                                             .Where(d => d.Type == typeof(T).Name)
-                                             .Where<T>(predicate)
-                                             .ToFeedIterator<T>();
-            List<T> results = new List<T>();
+            var items = container.GetItemLinqQueryable<T>(true, null, new QueryRequestOptions { MaxItemCount = maxItemCount, PartitionKey = partitionKey })
+                                 .Where(d => d.Type == typeof(T).Name);
+            using var itemIterator = query(items).ToFeedIterator();
+            List<TResult> results = new List<TResult>();
             while (itemIterator.HasMoreResults)
             {
                 results.AddRange(await itemIterator.ReadNextAsync());
